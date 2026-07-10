@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+<meta http-equiv="Pragma" content="no-cache" />
+<meta http-equiv="Expires" content="0" />
+<title>PedidoGo</title>
+
+<!-- Tailwind CSS via CDN -->
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          brand: {
+            50: '#fff7ed',
+            100: '#ffedd5',
+            500: '#f97316',
+            600: '#ea580c',
+            700: '#c2410c'
+          }
+        }
+      }
+    }
+  };
+</script>
+
+<!-- Lucide Icons via CDN -->
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+
+<style>
+  html, body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain; }
+  body { padding-bottom: env(safe-area-inset-bottom); }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 4px; }
+
+  .btn-tap { transition: transform .12s ease, opacity .12s ease; }
+  .btn-tap:active { transform: scale(0.95); opacity: .85; }
+
+  .view { animation: fadeIn .18s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+  .toast-enter { animation: toastIn .22s ease forwards; }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(-12px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+  .spinner {
+    width: 1rem; height: 1rem; border-radius: 9999px;
+    border: 2px solid rgba(255,255,255,.4); border-top-color: #fff;
+    animation: spin .6s linear infinite; display: inline-block;
+  }
+  .spinner-dark {
+    border: 2px solid rgba(0,0,0,.15); border-top-color: #ea580c;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .hidden-view { display: none !important; }
+
+  .receipt-pre {
+    font-family: 'Courier New', monospace;
+    white-space: pre;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+
+  #bottom-nav-btn.active-nav { color: #ea580c; }
+  #bottom-nav-btn.active-nav svg { stroke: #ea580c; }
+
+  .autocomplete-box {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(100% + 2px);
+    z-index: 60;
+    background: #fff;
+    border: 1px solid #d1d5db;
+    border-radius: 12px;
+    max-height: 220px;
+    overflow-y: auto;
+    box-shadow: 0 10px 22px rgba(0,0,0,.12);
+  }
+
+  .autocomplete-item {
+    padding: .65rem .75rem;
+    font-size: .85rem;
+    border-bottom: 1px solid #f3f4f6;
+    cursor: pointer;
+  }
+
+  .autocomplete-item:last-child { border-bottom: none; }
+  .autocomplete-item:hover { background: #fff7ed; }
+</style>
+</head>
+
+<body class="bg-gray-50 text-gray-800 min-h-screen flex flex-col">
+
+  <!-- TOAST CONTAINER -->
+  <div id="toast-container" class="fixed top-3 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 w-[92%] max-w-sm pointer-events-none"></div>
+
+  <!-- APP HEADER -->
+  <header class="sticky top-0 z-40 bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-2">
+      <div class="w-9 h-9 rounded-lg bg-brand-600/10 border border-brand-100 flex items-center justify-center overflow-hidden">
+        <img src="logo.png" alt="Logo" class="w-7 h-7 object-contain" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+        <i data-lucide="utensils" class="w-4 h-4 text-brand-700 hidden"></i>
+      </div>
+      <div>
+        <p class="font-bold text-base tracking-tight leading-tight">Barraquinha Lanches</p>
+        <p class="text-[11px] text-gray-500 leading-tight">Powered by PedidoGo</p>
+      </div>
+    </div>
+    <div class="relative">
+      <button id="header-account-btn" class="btn-tap border border-gray-300 rounded-lg px-3 py-1.5 text-xs font-semibold text-gray-700 flex items-center gap-1.5">
+        <i data-lucide="user-round" class="w-3.5 h-3.5"></i>
+        <span id="header-account-label">Entrar</span>
+        <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+      </button>
+
+      <div id="header-dropdown" class="hidden absolute right-0 mt-2 w-56 bg-white border border-gray-200 rounded-xl shadow-xl p-2 z-50">
+        <div id="header-user-info" class="hidden px-2 py-1.5 border-b border-gray-100 mb-1">
+          <div id="header-user-name" class="text-xs font-semibold text-gray-800"></div>
+          <div id="header-user-role" class="text-[10px] uppercase tracking-wide text-gray-500"></div>
+        </div>
+        <button id="menu-go-login" class="btn-tap w-full text-left px-2 py-2 text-sm rounded-lg hover:bg-gray-50 flex items-center gap-2">
+          <i data-lucide="log-in" class="w-4 h-4"></i>
+          <span id="menu-go-login-label">Entrar</span>
+        </button>
+        <button id="menu-go-painel" class="btn-tap hidden w-full text-left px-2 py-2 text-sm rounded-lg hover:bg-gray-50 flex items-center gap-2">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+          <span>Painel Interno</span>
+        </button>
+        <button id="menu-logout" class="btn-tap hidden w-full text-left px-2 py-2 text-sm rounded-lg hover:bg-gray-50 text-red-600 flex items-center gap-2">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+          <span>Sair</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT -->
+  <main id="app-main" class="flex-1 overflow-y-auto pb-24 px-4 pt-4 max-w-lg w-full mx-auto">
+
+    <!-- ============ VIEW: CARDÁPIO ============ -->
+    <section id="view-cardapio" class="view">
+      <h1 class="text-xl font-bold mb-1">Cardápio</h1>
+
+      <div class="mb-3 flex items-center gap-2">
+        <div class="relative flex-1">
+          <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+          <input id="cardapio-search" type="search" placeholder="Buscar por nome, ingrediente ou categoria"
+            class="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm" />
+        </div>
+        <button id="btn-cardapio-limpar-busca" class="btn-tap px-3 py-2.5 rounded-xl border border-gray-300 text-xs font-semibold text-gray-700">
+          Limpar
+        </button>
+      </div>
+
+      <div id="cardapio-categorias" class="flex gap-2 mb-4 overflow-x-auto"></div>
+
+      <div id="cardapio-lista" class="grid grid-cols-1 gap-3">
+        <div class="text-center text-gray-400 text-sm py-10">Carregando cardápio...</div>
+      </div>
+    </section>
+
+    <!-- ============ VIEW: CARRINHO PÚBLICO ============ -->
+    <section id="view-carrinho" class="view hidden-view">
+      <div class="flex items-center justify-between mb-3">
+        <h1 class="text-xl font-bold">Carrinho</h1>
+        <button id="btn-carrinho-limpar" class="btn-tap text-xs px-2.5 py-1.5 border border-gray-300 rounded-lg text-gray-600">Limpar</button>
+      </div>
+
+      <div id="carrinho-publico-lista" class="space-y-2 mb-3">
+        <p class="text-sm text-gray-400 text-center py-10">Seu carrinho está vazio.</p>
+      </div>
+
+      <div class="bg-white rounded-xl border border-gray-200 p-3 mb-3">
+        <div class="flex justify-between text-sm font-semibold">
+          <span>Total</span>
+          <span id="carrinho-publico-total">R$ 0,00</span>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-gray-200 p-3 space-y-2">
+        <input id="carrinho-cliente-nome" type="text" placeholder="Seu nome"
+          class="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm" />
+        <input id="carrinho-cliente-telefone" type="tel" placeholder="Seu telefone"
+          class="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm" />
+        <div class="flex gap-2">
+          <button data-carrinho-tipo-entrega="ENTREGA" class="carrinho-tipo-entrega-btn btn-tap flex-1 py-2 rounded-lg text-sm font-semibold border bg-brand-600 text-white border-brand-600">Entrega</button>
+          <button data-carrinho-tipo-entrega="RETIRADA" class="carrinho-tipo-entrega-btn btn-tap flex-1 py-2 rounded-lg text-sm font-semibold border border-gray-300 text-gray-600">Retirada</button>
+        </div>
+
+        <div id="carrinho-endereco-bloco" class="space-y-2">
+          <div class="grid grid-cols-2 gap-2">
+            <input id="carrinho-cliente-cep" type="text" placeholder="CEP"
+              class="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm" />
+            <input id="carrinho-cliente-numero" type="text" placeholder="Nº"
+              class="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm" />
+          </div>
+          <input id="carrinho-cliente-endereco" type="text" placeholder="Endereço"
+            class="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm" />
+          <input id="carrinho-cliente-complemento" type="text" placeholder="Complemento (apto, bloco, casa fundos...)"
+            class="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm" />
+          <input id="carrinho-cliente-referencia" type="text" placeholder="Referência"
+            class="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm" />
+          <input id="carrinho-cliente-bairro" type="text" placeholder="Bairro"
+            class="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm" />
+        </div>
+
+        <select id="carrinho-forma-pagamento" class="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm">
+          <option value="">Forma de pagamento</option>
+          <option value="Pix">Pix</option>
+          <option value="Dinheiro">Dinheiro</option>
+          <option value="Cartão de Débito">Cartão de Débito</option>
+          <option value="Cartão de Crédito">Cartão de Crédito</option>
+          <option value="Voucher">Voucher</option>
+        </select>
+
+        <textarea id="carrinho-observacao-pedido" rows="2" placeholder="Observação do pedido (opcional)"
+          class="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm"></textarea>
+
+        <p class="text-[11px] text-gray-500">O pedido será enviado ao WhatsApp e registrado no sistema.</p>
+        <button id="btn-enviar-whatsapp" class="btn-tap w-full bg-green-600 text-white font-semibold rounded-xl py-3 text-sm flex items-center justify-center gap-2">
+          <i data-lucide="message-circle" class="w-4 h-4"></i>
+          Enviar pedido
+        </button>
+      </div>
+    </section>
+
+    <!-- ============ VIEW: LOGIN ============ -->
+    <section id="view-login" class="view hidden-view">
+      <div class="max-w-sm mx-auto mt-8">
+        <div class="text-center mb-6">
+          <div class="w-14 h-14 rounded-2xl bg-brand-600 mx-auto flex items-center justify-center mb-3">
+            <i data-lucide="lock" class="w-6 h-6 text-white"></i>
+          </div>
+          <h1 id="auth-title" class="text-xl font-bold">Acesso</h1>
+          <p id="auth-subtitle" class="text-sm text-gray-500">Entre ou crie sua conta</p>
+        </div>
+
+        <div class="hidden flex gap-2 mb-3 bg-white p-1 rounded-xl border border-gray-200">
+          <button id="auth-tab-login" class="auth-tab-btn btn-tap flex-1 py-2 rounded-lg text-sm font-semibold bg-brand-600 text-white">Entrar</button>
+          <button id="auth-tab-signup" class="auth-tab-btn btn-tap flex-1 py-2 rounded-lg text-sm font-semibold text-gray-600">Cadastrar</button>
+        </div>
+
+        <form id="form-login" class="space-y-3">
+          <div>
+            <label class="text-xs font-semibold text-gray-600">E-mail</label>
+            <input id="login-email" type="email" required autocomplete="username"
+              class="w-full mt-1 px-3 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm"
+              placeholder="seu@email.com" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-gray-600">Senha</label>
+            <input id="login-password" type="password" required autocomplete="current-password"
+              class="w-full mt-1 px-3 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm"
+              placeholder="••••••••" />
+          </div>
+          <p id="login-error" class="text-xs text-red-600 hidden"></p>
+          <button id="btn-login-submit" type="submit"
+            class="btn-tap w-full bg-brand-600 text-white font-semibold rounded-xl py-3 flex items-center justify-center gap-2 disabled:opacity-60">
+            <span id="btn-login-label">Entrar</span>
+          </button>
+          <button id="btn-open-signup" type="button" class="btn-tap w-full border border-gray-300 text-gray-700 font-semibold rounded-xl py-3 text-sm">
+            Quero me cadastrar
+          </button>
+        </form>
+
+        <form id="form-signup" class="space-y-3 hidden">
+          <div>
+            <label class="text-xs font-semibold text-gray-600">Nome</label>
+            <input id="signup-nome" type="text" required autocomplete="name"
+              class="w-full mt-1 px-3 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm"
+              placeholder="Seu nome" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-gray-600">Telefone (opcional)</label>
+            <input id="signup-telefone" type="tel" autocomplete="tel"
+              class="w-full mt-1 px-3 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm"
+              placeholder="(00) 00000-0000" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-gray-600">E-mail</label>
+            <input id="signup-email" type="email" required autocomplete="email"
+              class="w-full mt-1 px-3 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm"
+              placeholder="seu@email.com" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-gray-600">Senha</label>
+            <input id="signup-password" type="password" required autocomplete="new-password"
+              class="w-full mt-1 px-3 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm"
+              placeholder="Mínimo 6 caracteres" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-gray-600">Confirmar senha</label>
+            <input id="signup-password-confirm" type="password" required autocomplete="new-password"
+              class="w-full mt-1 px-3 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm"
+              placeholder="Repita a senha" />
+          </div>
+          <p id="signup-error" class="text-xs text-red-600 hidden"></p>
+          <button id="btn-signup-submit" type="submit"
+            class="btn-tap w-full bg-brand-600 text-white font-semibold rounded-xl py-3 flex items-center justify-center gap-2 disabled:opacity-60">
+            <span id="btn-signup-label">Criar Conta</span>
+          </button>
+          <button id="btn-back-login" type="button" class="btn-tap w-full border border-gray-300 text-gray-700 font-semibold rounded-xl py-3 text-sm">
+            Já tenho conta
+          </button>
+        </form>
+
+        <div id="account-panel" class="hidden mt-4 bg-white rounded-2xl border border-gray-200 p-4 space-y-3">
+          <div>
+            <h2 class="text-base font-bold">Meus dados</h2>
+            <p class="text-xs text-gray-500">Atualize telefone, endereço e demais dados do seu perfil.</p>
+          </div>
+          <form id="form-account" class="space-y-3">
+            <input id="account-nome" type="text" placeholder="Nome"
+              class="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm" />
+            <input id="account-telefone" type="tel" placeholder="Telefone"
+              class="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm" />
+            <div class="grid grid-cols-2 gap-2">
+              <input id="account-cep" type="text" placeholder="CEP"
+                class="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm" />
+              <input id="account-numero" type="text" placeholder="Nº"
+                class="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm" />
+            </div>
+            <input id="account-endereco" type="text" placeholder="Endereço"
+              class="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm" />
+            <input id="account-complemento" type="text" placeholder="Complemento"
+              class="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm" />
+            <input id="account-referencia" type="text" placeholder="Referência"
+              class="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm" />
+            <input id="account-bairro" type="text" placeholder="Bairro"
+              class="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm" />
+            <button id="btn-account-save" type="submit"
+              class="btn-tap w-full bg-brand-600 text-white font-semibold rounded-xl py-3 flex items-center justify-center gap-2 disabled:opacity-60">
+              <span id="btn-account-save-label">Salvar meus dados</span>
+            </button>
+          </form>
+
+          <button id="btn-logout" class="btn-tap hidden w-full mt-4 border border-red-200 text-red-600 hover:bg-red-50 font-semibold rounded-xl py-3 text-sm transition-colors">
+            Sair da conta
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ VIEW: PAINEL INTERNO ============ -->
+    <section id="view-painel" class="view hidden-view">
+
+      <!-- Bloqueado (sem login) -->
+      <div id="painel-locked" class="text-center py-16">
+        <i data-lucide="shield-alert" class="w-10 h-10 mx-auto text-gray-300 mb-3"></i>
+        <p class="text-gray-500 text-sm">Você precisa entrar com uma conta de funcionário para acessar o Painel Interno.</p>
+        <button id="btn-goto-login" class="btn-tap mt-4 bg-brand-600 text-white font-semibold rounded-xl px-5 py-2.5 text-sm">
+          Ir para Entrar
+        </button>
+      </div>
+
+      <!-- Conteúdo do painel -->
+      <div id="painel-content" class="hidden">
+        <!-- Sub-nav -->
+        <div class="flex gap-2 mb-4 bg-white p-1 rounded-xl border border-gray-200">
+          <button data-subtab="pdv" class="sub-tab-btn btn-tap flex-1 py-2 rounded-lg text-sm font-semibold">Pedido</button>
+          <button data-subtab="cozinha" class="sub-tab-btn btn-tap flex-1 py-2 rounded-lg text-sm font-semibold">Cozinha</button>
+          <button data-subtab="config" class="sub-tab-btn btn-tap flex-1 py-2 rounded-lg text-sm font-semibold">Gerenciar</button>
+        </div>
+
+        <!-- ---- SUB-ABA: PDV ---- -->
+        <div id="subview-pdv" class="subview">
+          <h2 class="font-bold text-lg mb-3">Novo Pedido Manual</h2>
+
+          <!-- Cliente -->
+          <div class="bg-white rounded-xl border border-gray-200 p-3 mb-3">
+            <label class="text-xs font-semibold text-gray-600">Telefone do cliente</label>
+            <div class="relative mt-1">
+              <input id="pdv-telefone" type="tel" list="pdv-telefone-sugestoes" placeholder="(00) 00000-0000"
+                class="w-full px-3 py-2.5 pr-9 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm" />
+              <span id="pdv-telefone-spinner" class="spinner spinner-dark absolute right-3 top-3 hidden"></span>
+              <div id="pdv-telefone-dropdown" class="autocomplete-box hidden"></div>
+            </div>
+            <datalist id="pdv-telefone-sugestoes"></datalist>
+            <p id="pdv-cliente-status" class="text-xs mt-1 text-gray-400">Digite o telefone para buscar o cliente</p>
+
+            <div class="grid grid-cols-1 gap-2 mt-2">
+              <input id="pdv-nome" type="text" placeholder="Nome do cliente"
+                class="w-full px-3 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm" />
+
+              <div id="pdv-endereco-bloco" class="space-y-2">
+                <div class="flex gap-2">
+                  <input id="pdv-cep" type="text" placeholder="CEP"
+                    class="flex-[1.1] px-3 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm" />
+                  <input id="pdv-numero" type="text" placeholder="Nº"
+                    class="w-20 px-3 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm" />
+                  <button id="btn-buscar-cep" type="button" class="btn-tap px-3 rounded-xl bg-gray-100 border border-gray-300 flex items-center justify-center">
+                    <i data-lucide="search" class="w-4 h-4"></i>
+                    <span id="cep-spinner" class="spinner spinner-dark hidden ml-1"></span>
+                  </button>
+                </div>
+
+                <input id="pdv-endereco" type="text" placeholder="Endereço (rua, número, complemento)"
+                  class="w-full px-3 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm" />
+                <input id="pdv-complemento" type="text" placeholder="Complemento (apto, bloco, casa fundos...)"
+                  class="w-full px-3 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm" />
+                <input id="pdv-referencia" type="text" placeholder="Referência (ex: perto da praça)"
+                  class="w-full px-3 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm" />
+                <input id="pdv-bairro" type="text" placeholder="Bairro"
+                  class="w-full px-3 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm" />
+
+                <div id="pdv-taxa-info" class="text-xs px-3 py-2 rounded-lg bg-gray-50 border border-gray-200 hidden"></div>
+
+                <div id="pdv-taxa-manual-wrap" class="hidden">
+                  <label class="text-xs font-semibold text-gray-600">Bairro sem taxa cadastrada. Defina o valor:</label>
+                  <div class="relative mt-1">
+                    <span class="absolute left-3 top-2.5 text-sm text-gray-500">R$</span>
+                    <input id="pdv-taxa-manual" type="text" inputmode="decimal" placeholder="0,00"
+                      class="w-full pl-10 pr-3 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex gap-2 mt-3">
+              <button data-tipo-entrega="ENTREGA" class="tipo-entrega-btn btn-tap flex-1 py-2 rounded-lg text-sm font-semibold border">Entrega</button>
+              <button data-tipo-entrega="RETIRADA" class="tipo-entrega-btn btn-tap flex-1 py-2 rounded-lg text-sm font-semibold border">Retirada</button>
+            </div>
+          </div>
+
+          <!-- Catálogo para montar pedido -->
+          <div class="bg-white rounded-xl border border-gray-200 p-3 mb-3">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="font-semibold text-sm">Adicionar itens</h3>
+            </div>
+            <div id="pdv-categorias" class="flex gap-2 mb-2 overflow-x-auto"></div>
+            <div id="pdv-produtos-lista" class="grid grid-cols-1 gap-2 max-h-64 overflow-y-auto"></div>
+          </div>
+
+          <!-- Carrinho -->
+          <div class="bg-white rounded-xl border border-gray-200 p-3 mb-3">
+            <h3 class="font-semibold text-sm mb-2">Pedido</h3>
+            <div id="pdv-carrinho-lista" class="space-y-2">
+              <p class="text-xs text-gray-400">Nenhum item adicionado ainda.</p>
+            </div>
+          </div>
+
+          <!-- Pagamento e total -->
+          <div class="bg-white rounded-xl border border-gray-200 p-3 mb-3">
+            <label class="text-xs font-semibold text-gray-600">Forma de pagamento</label>
+            <div class="grid grid-cols-2 gap-2 mt-1">
+              <button data-pagamento="Pix" class="pagamento-btn btn-tap py-2 rounded-lg text-sm font-semibold border">Pix</button>
+              <button data-pagamento="Dinheiro" class="pagamento-btn btn-tap py-2 rounded-lg text-sm font-semibold border">Dinheiro</button>
+              <button data-pagamento="Cartão de Débito" class="pagamento-btn btn-tap py-2 rounded-lg text-sm font-semibold border">Cartão de Débito</button>
+              <button data-pagamento="Cartão de Crédito" class="pagamento-btn btn-tap py-2 rounded-lg text-sm font-semibold border">Cartão de Crédito</button>
+              <button data-pagamento="Voucher" class="pagamento-btn btn-tap col-span-2 py-2 rounded-lg text-sm font-semibold border">Voucher</button>
+            </div>
+
+            <div class="flex justify-between text-sm mt-3">
+              <span class="text-gray-500">Subtotal</span>
+              <span id="pdv-subtotal">R$ 0,00</span>
+            </div>
+            <div class="flex justify-between text-sm">
+              <span class="text-gray-500">Taxa de entrega</span>
+              <span id="pdv-taxa-total">R$ 0,00</span>
+            </div>
+            <div class="flex justify-between font-bold text-base mt-1">
+              <span>Total</span>
+              <span id="pdv-total">R$ 0,00</span>
+            </div>
+
+            <label class="text-xs font-semibold text-gray-600 mt-3 block">Observação do pedido (interna)</label>
+            <textarea id="pdv-observacao-pedido" rows="2" placeholder="Ex: cliente pediu prioridade, sem contato na campainha..."
+              class="w-full mt-1 px-3 py-2 rounded-lg border border-gray-300 text-sm"></textarea>
+          </div>
+
+          <button id="btn-finalizar-pedido"
+            class="btn-tap w-full bg-brand-600 text-white font-semibold rounded-xl py-3.5 flex items-center justify-center gap-2 disabled:opacity-60">
+            <span id="btn-finalizar-label">Finalizar Pedido</span>
+          </button>
+        </div>
+
+        <!-- ---- SUB-ABA: COZINHA ---- -->
+        <div id="subview-cozinha" class="subview hidden-view">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-bold text-lg">Gerenciador de Pedidos</h2>
+            <span class="flex items-center gap-1 text-xs text-green-600 font-semibold">
+              <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span> Tempo real
+            </span>
+          </div>
+          <div class="flex gap-2 mb-3 bg-white p-1 rounded-xl border border-gray-200">
+            <button data-cozinha-filtro="ativos" class="cozinha-filtro-btn btn-tap flex-1 py-2 rounded-lg text-sm font-semibold">Ativos</button>
+            <button data-cozinha-filtro="fechados" class="cozinha-filtro-btn btn-tap flex-1 py-2 rounded-lg text-sm font-semibold">Fechados</button>
+          </div>
+          <div id="cozinha-lista" class="space-y-3">
+            <p class="text-sm text-gray-400 text-center py-10">Nenhum pedido no momento.</p>
+          </div>
+        </div>
+
+        <!-- ---- SUB-ABA: CONFIGURAÇÕES ---- -->
+        <div id="subview-config" class="subview hidden-view">
+          <h2 class="font-bold text-lg mb-3">Configurações</h2>
+
+          <div class="flex gap-2 mb-4 bg-white p-1 rounded-xl border border-gray-200">
+            <button data-configtab="produtos" class="config-tab-btn btn-tap flex-1 py-2 rounded-lg text-xs font-semibold">Produtos</button>
+            <button data-configtab="adicionais" class="config-tab-btn btn-tap flex-1 py-2 rounded-lg text-xs font-semibold">Adicionais</button>
+            <button data-configtab="taxas" class="config-tab-btn btn-tap flex-1 py-2 rounded-lg text-xs font-semibold">Taxas Bairro</button>
+            <button id="config-tab-usuarios" data-configtab="usuarios" class="config-tab-btn btn-tap flex-1 py-2 rounded-lg text-xs font-semibold hidden">Usuários</button>
+          </div>
+
+          <!-- Produtos -->
+          <div id="config-produtos" class="config-subview">
+            <form id="form-novo-produto" class="bg-white rounded-xl border border-gray-200 p-3 mb-3 space-y-2">
+              <h3 class="font-semibold text-sm">Novo Produto</h3>
+              <input id="novo-produto-nome" required type="text" placeholder="Nome do produto"
+                class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm" />
+              <input id="novo-produto-categoria" required type="text" list="lista-categorias" placeholder="Categoria (ex: Lanches de Hambúrguer)"
+                class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm" />
+              <datalist id="lista-categorias"></datalist>
+              <textarea id="novo-produto-ingredientes" rows="2" placeholder="Ingredientes (ex: Hambúrguer, queijo e tomate)"
+                class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm"></textarea>
+              <div class="flex gap-2">
+                <input id="novo-produto-preco-grande" required type="number" step="0.01" min="0" placeholder="Preço Grande"
+                  class="flex-1 px-3 py-2 rounded-lg border border-gray-300 text-sm" />
+                <input id="novo-produto-preco-junior" type="number" step="0.01" min="0" placeholder="Preço Junior (opcional)"
+                  class="flex-1 px-3 py-2 rounded-lg border border-gray-300 text-sm" />
+              </div>
+              <button type="submit" class="btn-tap w-full bg-brand-600 text-white font-semibold rounded-lg py-2 text-sm">
+                Adicionar Produto
+              </button>
+            </form>
+            <div id="config-produtos-lista" class="space-y-2"></div>
+          </div>
+
+          <!-- Adicionais -->
+          <div id="config-adicionais" class="config-subview hidden-view">
+            <form id="form-novo-adicional" class="bg-white rounded-xl border border-gray-200 p-3 mb-3 space-y-2">
+              <h3 class="font-semibold text-sm">Novo Adicional</h3>
+              <input id="novo-adicional-nome" required type="text" placeholder="Nome do adicional"
+                class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm" />
+              <input id="novo-adicional-preco" required type="number" step="0.01" min="0" placeholder="Preço"
+                class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm" />
+              <button type="submit" class="btn-tap w-full bg-brand-600 text-white font-semibold rounded-lg py-2 text-sm">
+                Adicionar Adicional
+              </button>
+            </form>
+            <div id="config-adicionais-lista" class="space-y-2"></div>
+          </div>
+
+          <!-- Taxas -->
+          <div id="config-taxas" class="config-subview hidden-view">
+            <p class="text-xs text-gray-500 mb-2">Taxas de entrega cadastradas automaticamente ao longo do uso do PDV.</p>
+            <div id="config-taxas-lista" class="space-y-2"></div>
+          </div>
+
+          <!-- Usuários (admin) -->
+          <div id="config-usuarios" class="config-subview hidden-view">
+            <div class="bg-white rounded-xl border border-gray-200 p-3 mb-3">
+              <h3 class="font-semibold text-sm mb-2">Gerenciar usuários</h3>
+              <p class="text-xs text-gray-500 mb-2">Admins podem promover clientes para funcionário.</p>
+              <input id="usuarios-busca" type="search" placeholder="Buscar por nome ou telefone"
+                class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm" />
+            </div>
+            <div class="bg-white rounded-xl border border-gray-200 p-3 mb-3 space-y-2">
+              <h3 class="font-semibold text-sm">Mesclar perfis</h3>
+              <p class="text-xs text-gray-500">Use isso para absorver um perfil avulso de pedidos externos em uma conta principal.</p>
+              <select id="merge-source-profile" class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm">
+                <option value="">Perfil de origem (será incorporado)</option>
+              </select>
+              <select id="merge-target-profile" class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm">
+                <option value="">Perfil de destino (será mantido)</option>
+              </select>
+              <button id="btn-merge-profiles" type="button" class="btn-tap w-full py-2.5 rounded-lg border border-brand-300 text-brand-700 text-sm font-semibold">
+                Mesclar perfis
+              </button>
+            </div>
+            <div id="config-usuarios-lista" class="space-y-2"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- BOTTOM NAVIGATION -->
+  <nav class="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-gray-200 flex justify-around items-center py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+    <button data-tab="cardapio" class="nav-btn btn-tap flex flex-col items-center gap-0.5 px-4 py-1 text-gray-400">
+      <i data-lucide="book-open" class="w-5 h-5"></i>
+      <span class="text-[11px] font-medium">Cardápio</span>
+    </button>
+    <button id="nav-carrinho-btn" data-tab="carrinho" class="nav-btn btn-tap relative flex flex-col items-center gap-0.5 px-4 py-1 text-gray-400">
+      <i data-lucide="shopping-cart" class="w-5 h-5"></i>
+      <span class="text-[11px] font-medium">Carrinho</span>
+      <span id="nav-carrinho-count" class="absolute -top-0.5 right-2 hidden text-[10px] bg-brand-600 text-white rounded-full min-w-4 h-4 px-1 flex items-center justify-center">0</span>
+    </button>
+    <button id="btn-abrir-contato" class="btn-tap flex flex-col items-center gap-0.5 px-4 py-1 text-gray-400">
+      <i data-lucide="message-square" class="w-5 h-5"></i>
+      <span class="text-[11px] font-medium">Contato</span>
+    </button>
+  </nav>
+
+  <!-- MODAL: Seleção de adicionais -->
+  <div id="modal-adicionais" class="fixed inset-0 z-[90] hidden">
+    <div class="absolute inset-0 bg-black/40" data-close-modal></div>
+    <div class="absolute bottom-0 left-0 right-0 bg-white rounded-t-2xl p-4 max-h-[80vh] overflow-y-auto">
+      <div class="w-10 h-1.5 bg-gray-300 rounded-full mx-auto mb-3"></div>
+      <div class="flex items-center justify-between gap-2 mb-1">
+        <h3 id="modal-adicionais-titulo" class="font-bold text-base">Personalizar item</h3>
+        <button type="button" data-close-modal class="btn-tap w-9 h-9 rounded-lg bg-brand-600 text-white flex items-center justify-center" aria-label="Voltar">
+          <i data-lucide="arrow-left" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <p id="modal-ingredientes" class="text-xs text-gray-400 mb-3"></p>
+
+      <div id="modal-tamanho-wrap" class="hidden mb-3">
+        <label class="text-xs font-semibold text-gray-600">Tamanho</label>
+        <div class="flex gap-2 mt-1">
+          <button type="button" data-tamanho="Grande" class="modal-tamanho-btn btn-tap flex-1 py-2 rounded-lg text-sm font-semibold border">Grande</button>
+          <button type="button" data-tamanho="Junior" class="modal-tamanho-btn btn-tap flex-1 py-2 rounded-lg text-sm font-semibold border">Junior</button>
+        </div>
+      </div>
+
+      <div id="modal-adicionais-section" class="mb-3">
+        <details id="modal-adicionais-details" class="bg-gray-50 border border-gray-200 rounded-lg p-2">
+          <summary class="cursor-pointer text-xs font-semibold text-gray-700 select-none">Adicionais pagos (opcional)</summary>
+          <div id="modal-adicionais-lista" class="space-y-2 mt-2"></div>
+        </details>
+      </div>
+      <label class="text-xs font-semibold text-gray-600">Observações (ex: sem cebola, sem tomate)</label>
+      <textarea id="modal-observacoes" rows="2" placeholder="Digite aqui as remoções ou alterações..."
+        class="w-full mt-1 px-3 py-2 rounded-lg border border-gray-300 text-sm"></textarea>
+      <div class="flex items-center gap-2 mt-3">
+        <button id="modal-qtd-menos" class="btn-tap w-9 h-9 rounded-lg border border-gray-300 font-bold">-</button>
+        <span id="modal-qtd-valor" class="w-8 text-center font-semibold">1</span>
+        <button id="modal-qtd-mais" class="btn-tap w-9 h-9 rounded-lg border border-gray-300 font-bold">+</button>
+        <button id="btn-confirmar-item" class="btn-tap flex-1 bg-brand-600 text-white font-semibold rounded-xl py-2.5 text-sm">
+          Adicionar ao carrinho
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Cupom ESC/POS -->
+  <div id="modal-cupom" class="fixed inset-0 z-[90] hidden">
+    <div class="absolute inset-0 bg-black/50" data-close-modal></div>
+    <div class="absolute inset-x-4 top-1/2 -translate-y-1/2 bg-white rounded-2xl p-4 max-h-[80vh] overflow-y-auto">
+      <h3 class="font-bold text-base mb-2 flex items-center gap-2">
+        <i data-lucide="receipt" class="w-4 h-4"></i> Cupom Gerado
+      </h3>
+      <pre id="cupom-conteudo" class="receipt-pre bg-gray-50 border border-gray-200 rounded-lg p-3"></pre>
+      <button id="btn-imprimir-cupom" class="btn-tap w-full mt-3 border border-gray-300 text-gray-700 font-semibold rounded-xl py-2.5 text-sm flex items-center justify-center gap-2">
+        <i data-lucide="printer" class="w-4 h-4"></i>
+        Imprimir Cupom
+      </button>
+      <button data-close-modal class="btn-tap w-full mt-3 bg-brand-600 text-white font-semibold rounded-xl py-2.5 text-sm">
+        Fechar
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL: Contato rápido -->
+  <div id="modal-contato" class="fixed inset-0 z-[90] hidden">
+    <div class="absolute inset-0 bg-black/40" data-close-modal-contato></div>
+    <div class="absolute inset-x-4 top-1/2 -translate-y-1/2 bg-white rounded-2xl p-4">
+      <h3 class="font-bold text-base mb-2 flex items-center gap-2">
+        <i data-lucide="message-square" class="w-4 h-4"></i> Fale com a loja
+      </h3>
+      <p class="text-xs text-gray-500 mb-3">Dúvidas ou pedido rápido? Envie uma mensagem no WhatsApp.</p>
+      <input id="contato-nome" type="text" placeholder="Seu nome (opcional)"
+        class="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm mb-2" />
+      <textarea id="contato-mensagem" rows="3" placeholder="Escreva sua mensagem"
+        class="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm"></textarea>
+      <button id="btn-contato-whatsapp" class="btn-tap w-full mt-3 bg-green-600 text-white font-semibold rounded-xl py-2.5 text-sm flex items-center justify-center gap-2">
+        <i data-lucide="message-circle" class="w-4 h-4"></i>
+        Enviar no WhatsApp
+      </button>
+      <button data-close-modal-contato class="btn-tap w-full mt-2 border border-gray-300 text-gray-700 font-semibold rounded-xl py-2.5 text-sm">
+        Fechar
+      </button>
+    </div>
+  </div>
+
+  <!-- Supabase JS Client (CDN) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
